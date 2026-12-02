@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.25.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "nex-fin"
+version = "0.1.0"
+description = "Credential-Isolated Financial Data Ingress, Point-in-Time Causal Gate & Convention Armor for Autonomous AI Agents."
+readme = "README.md"
+license = { text = "MIT OR Apache-2.0" }
+requires-python = ">=3.11"
+authors = [{ name = "The Trinity", email = "inquiries@houseoflawpc.com" }]
+keywords = ["finance", "quant", "ai-agents", "duckdb", "pyarrow", "pit", "smt", "rcti"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Intended Audience :: Developers",
+    "Intended Audience :: Financial and Insurance Industry",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+dependencies = [
+    "pydantic>=2.10.0",
+]
+
+[project.optional-dependencies]
+full = [
+    "nex-init>=0.2.0",
+    "nex-airgap>=0.2.0",
+    "nex-heal>=0.2.0",
+    "nex-avail>=0.2.0",
+    "duckdb>=2.0.0",
+    "pyarrow>=18.0.0",
+    "curl-cffi>=0.7.0",
+]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-asyncio>=0.24.0",
+]
+
+[project.scripts]
+nex-fin = "nex_fin_components.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["nex_fin.py", "nex_fin_components"]

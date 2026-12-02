@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-matrix:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        profile:
+          - name: minimal-core
+            extras: ".[dev]"
+            expect_full: "0"
+          - name: full-suite
+            extras: ".[full,dev]"
+            expect_full: "1"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install ${{ matrix.profile.name }}
+        run: uv pip install --system -e "${{ matrix.profile.extras }}"
+
+      - name: Run Verification Suite
+        env:
+          NEX_FIN_EXPECT_FULL: ${{ matrix.profile.expect_full }}
+        run: pytest -v tests/
