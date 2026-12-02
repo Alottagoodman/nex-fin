@@ -45,6 +45,21 @@ class FeedProvider(str, Enum):
     BLOOMBERG = "bloomberg"
     LOCAL_PARQUET = "local_parquet"
 
+class PITRecord(BaseModel):
+    model_config = OPENAI_STRICT_CONFIG
+    symbol: Annotated[str, Field(..., min_length=1, max_length=32, description="Ticker or entity identifier.", json_schema_extra={"example": "NVDA"})]
+    knowledge_ts: Annotated[str, Field(..., min_length=10, max_length=64, description="ISO-8601 timestamp when the record became publicly known.", json_schema_extra={"example": "2026-01-10T16:00:00Z"})]
+    value: Annotated[Union[float, None], Field(..., description="Optional numeric metric associated with the record.", json_schema_extra={"example": 22.1})]
+
+class FeedQueryParams(BaseModel):
+    model_config = OPENAI_STRICT_CONFIG
+    cik: Annotated[Union[str, None], Field(..., description="10-digit SEC CIK identifier when querying sec_edgar.", json_schema_extra={"example": "0000320193"})]
+    start_date: Annotated[Union[str, None], Field(..., description="ISO start date YYYY-MM-DD for range queries.", json_schema_extra={"example": "2026-01-01"})]
+    end_date: Annotated[Union[str, None], Field(..., description="ISO end date YYYY-MM-DD for range queries.", json_schema_extra={"example": "2026-01-15"})]
+    path: Annotated[Union[str, None], Field(..., description="Local file path when provider is local_parquet.", json_schema_extra={"example": None})]
+    rows_hint: Annotated[Union[int, None], Field(..., description="Optional row count hint for local file ingress.", json_schema_extra={"example": None})]
+    columns_hint: Annotated[List[str], Field(..., min_length=0, max_length=256, description="Column names hint for local file ingress.", json_schema_extra={"example": ["symbol", "close"]})]
+
 class FinancialConventionSpec(BaseModel):
     model_config = OPENAI_STRICT_CONFIG
     day_count: Annotated[DayCountConvention, Field(..., description="Mandatory day-count basis for accrual and discounting.", json_schema_extra={"example": "ACT_360"})]
@@ -83,6 +98,8 @@ class ProviderStatus(BaseModel):
     configured: Annotated[bool, Field(..., description="True if required credential env var is present.", json_schema_extra={"example": True})]
     env_var: Annotated[str, Field(..., min_length=1, max_length=64, description="Environment variable checked without exposing its value.", json_schema_extra={"example": "POLYGON_API_KEY"})]
 
+PITRecord.model_rebuild()
+FeedQueryParams.model_rebuild()
 FinancialConventionSpec.model_rebuild()
 PITAuditReceipt.model_rebuild()
 ScaleHomogeneityReceipt.model_rebuild()

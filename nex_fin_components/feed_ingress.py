@@ -6,10 +6,10 @@ import json
 import os
 import socket
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 from urllib.parse import urlparse
 
-from .models import FeedIngressReceipt, FeedProvider, ProviderStatus
+from .models import FeedIngressReceipt, FeedProvider, FeedQueryParams, ProviderStatus
 
 try:
     from curl_cffi import requests as cffi_requests
@@ -49,14 +49,14 @@ def _build_provider_request(provider: FeedProvider, symbol: str, params: Dict[st
         ua = os.getenv("SEC_EDGAR_USER_AGENT")
         if not ua:
             raise PermissionError("SEC_EDGAR_USER_AGENT not configured in environment.")
-        cik = str(params.get("cik", sym)).zfill(10)
+        cik = str(params.get("cik") or sym).zfill(10)
         return f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json", {"User-Agent": ua}
     if provider == FeedProvider.POLYGON:
         key = os.getenv("POLYGON_API_KEY")
         if not key:
             raise PermissionError("POLYGON_API_KEY not configured in environment.")
-        start = params.get("start_date", "2025-01-01")
-        end = params.get("end_date", "2025-12-31")
+        start = params.get("start_date") or "2025-01-01"
+        end = params.get("end_date") or "2025-12-31"
         return (
             f"https://api.polygon.io/v2/aggs/ticker/{sym}/range/1/day/{start}/{end}",
             {"Authorization": f"Bearer {key}"},
@@ -66,11 +66,13 @@ def _build_provider_request(provider: FeedProvider, symbol: str, params: Dict[st
 def fetch_financial_feed(
     provider: FeedProvider,
     symbol: str,
-    params: Optional[Dict[str, Any]] = None,
+    params: Optional[Union[FeedQueryParams, Dict[str, Any]]] = None,
     vfs: Any = None,
     vfs_target: Optional[str] = None,
 ) -> FeedIngressReceipt:
-    req_params = params or {}
+    req_params: Dict[str, Any] = (
+        params.model_dump() if isinstance(params, FeedQueryParams) else dict(params or {})
+    )
     target_path = vfs_target or f"feeds/{provider.value}_{symbol.lower()}.json"
     if provider == FeedProvider.LOCAL_PARQUET:
         local_file = Path(str(req_params["path"])).expanduser().resolve()
@@ -83,8 +85,8 @@ def fetch_financial_feed(
             provider=provider,
             vfs_path=target_path,
             sha256_digest=digest,
-            rows_ingested=int(req_params.get("rows_hint", 0)),
-            columns=list(req_params.get("columns_hint", [])),
+            rows_ingested=int(req_params.get("rows_hint") or 0),
+            columns=list(req_params.get("columns_hint") or []),
             error_detail=None,
         )
 

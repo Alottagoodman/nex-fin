@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 from datetime import date, datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 from .models import (
     DayCountConvention,
     ISO4217Currency,
     PITAuditReceipt,
+    PITRecord,
     ScaleFactor,
     ScaleHomogeneityReceipt,
 )
@@ -77,8 +78,11 @@ def reconcile_currency_scale(
 def _parse_iso_ts(raw: str) -> datetime:
     return datetime.fromisoformat(raw.replace("Z", "+00:00"))
 
+def _extract_field(rec: Union[PITRecord, Dict[str, Any]], key: str) -> Any:
+    return rec[key] if isinstance(rec, dict) else getattr(rec, key)
+
 def assert_pit_causal_order(
-    records: List[Dict[str, Any]],
+    records: List[PITRecord],
     as_of_iso: str,
     knowledge_key: str = "knowledge_ts",
     strict_raise: bool = True,
@@ -89,14 +93,17 @@ def assert_pit_causal_order(
         con = duckdb.connect(":memory:")
         try:
             con.execute("CREATE TABLE pit_audit (k_ts TIMESTAMPTZ)")
-            con.executemany("INSERT INTO pit_audit VALUES (?)", [(r[knowledge_key],) for r in records])
+            con.executemany(
+                "INSERT INTO pit_audit VALUES (?)",
+                [(_extract_field(r, knowledge_key),) for r in records],
+            )
             row = next(con.sql("SELECT COUNT(*) FROM pit_audit WHERE k_ts > ?", params=[as_of_dt]).iter_rows(), (0,))
             violations = int(row[0])
         finally:
             con.close()
     else:
         for r in records:
-            if _parse_iso_ts(str(r[knowledge_key])) > as_of_dt:
+            if _parse_iso_ts(str(_extract_field(r, knowledge_key))) > as_of_dt:
                 violations += 1
 
     status = "LOOKAHEAD_VIOLATION" if violations > 0 else "PASS"
